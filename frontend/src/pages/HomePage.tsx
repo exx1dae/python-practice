@@ -1,12 +1,12 @@
-import { Layout } from '@/pages/Layout'
-import SourceInputCard from '@/widgets/SourceInputCard'
+import { Layout } from "@/pages/Layout";
+import ProcessorWidget from "@/widgets/ProcessorWidget/ui";
 
 const HomePage = () => {
   return (
     <Layout className="flex flex-col items-center justify-center">
-        <SourceInputCard />
+      <ProcessorWidget />
     </Layout>
-  )
-}
+  );
+};
 
-export default HomePage
+export default HomePage;
