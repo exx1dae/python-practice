@@ -51,23 +51,74 @@ def fix_spelling_text(text: str) -> str:
 
 def minimize_text_with_ai(text: str) -> str:
     """Упрощение (парафраз) через rut5-base-paraphraser."""
+    import re
     tokenizer, model = get_model_and_tokenizer(SIMPLIFICATION_MODEL_NAME)
     
-    inputs = tokenizer(text, return_tensors='pt', padding=True, truncation=True, max_length=512)
-
-    with torch.no_grad():
-        hypotheses = model.generate(
-            **inputs,
-            do_sample=True,
-            top_k=50,
-            top_p=0.95,
-            num_return_sequences=1,
-            repetition_penalty=1.2,
-            max_length=512,
-            temperature=0.7
-        )
+    # Разбиваем на предложения более аккуратно
+    # Сохраняем разделители для правильного восстановления
+    parts = re.split(r'([.!?]+\s*)', text)
     
-    return tokenizer.decode(hypotheses[0], skip_special_tokens=True)
+    simplified_parts = []
+    i = 0
+    while i < len(parts):
+        part = parts[i].strip()
+        
+        # Если это предложение (не разделитель)
+        if part and not re.match(r'^[.!?]+\s*$', part):
+            if len(part) > 10:
+                inputs = tokenizer(
+                    part,
+                    return_tensors='pt',
+                    padding=True,
+                    truncation=True,
+                    max_length=512
+                )
+                
+                with torch.no_grad():
+                    hypotheses = model.generate(
+                        **inputs,
+                        do_sample=True,
+                        top_k=50,
+                        top_p=0.92,
+                        num_return_sequences=1,
+                        repetition_penalty=1.4,
+                        max_length=512,
+                        temperature=0.85
+                    )
+                
+                simplified = tokenizer.decode(hypotheses[0], skip_special_tokens=True).strip()
+                # Удаляем знаки препинания в конце (добавим правильный позже)
+                simplified = re.sub(r'[.!?]+$', '', simplified).strip()
+                simplified_parts.append(simplified)
+            else:
+                simplified_parts.append(part)
+        
+        # Добавляем разделитель
+        if i + 1 < len(parts) and re.match(r'^[.!?]+\s*$', parts[i + 1]):
+            # Берем первый знак препинания и один пробел
+            separator = parts[i + 1].strip()[0] if parts[i + 1].strip() else '.'
+            simplified_parts.append(separator + ' ')
+            i += 1
+        
+        i += 1
+    
+    # Объединяем результат
+    result = ''.join(simplified_parts)
+    
+    # Очистка от артефактов
+    result = re.sub(r'\.\s*\.', '.', result)  # " . ." → "."
+    result = re.sub(r'\.\s+\.', '. ', result)  # ". ." → ". "
+    result = re.sub(r'\s+', ' ', result)  # Множественные пробелы → один
+    result = re.sub(r'\s+([.!?])', r'\1', result)  # Пробелы перед знаками
+    result = re.sub(r'([.!?])\s*\.', r'\1', result)  # Точки после точек
+    
+    # Исправляем опечатки
+    result = fix_spelling_text(result)
+    
+    # Финальная очистка
+    result = result.strip()
+    
+    return result
 
 def summarize_text_with_ai(text: str) -> str:
     """Суммаризация через rut5_base_sum_gazeta."""
@@ -177,9 +228,11 @@ def process_text_logic(text: str, settings: ProcessingSettings) -> tuple[str, Op
 
     if settings.minimize:
         result = minimize_text_with_ai(result)
+        result = fix_spelling_text(result)
 
     if settings.summarization:
         result = summarize_text_with_ai(result)
+        result = fix_spelling_text(result)
 
     if settings.statistics:
         statistics = get_detailed_statistics(text, result)

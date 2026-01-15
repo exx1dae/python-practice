@@ -1,4 +1,3 @@
-import { ChartContainer } from "@/components/ui/chart";
 import type { Statistics } from "../model/types";
 import {
   Bar,
@@ -13,19 +12,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { type ChartConfig } from "@/components/ui/chart";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-
-const chartConfig = {
-  desktop: {
-    label: "Desktop",
-    color: "#2563eb",
-  },
-  mobile: {
-    label: "Mobile",
-    color: "#60a5fa",
-  },
-} satisfies ChartConfig;
 
 const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042", "#8884d8"];
 
@@ -77,7 +64,12 @@ export const StatisticsChart = ({ statistics }: StatisticsChartProps) => {
     { name: "Короткие (<10 слов)", value: processed.sentence_length_distribution.short },
     { name: "Средние (10-20 слов)", value: processed.sentence_length_distribution.medium },
     { name: "Длинные (≥20 слов)", value: processed.sentence_length_distribution.long },
-  ];
+  ].filter((item) => item.value > 0); // <--- Добавьте этот фильтр
+
+  // Если данных нет вообще (пустой массив), можно добавить заглушку или не рендерить график
+  if (sentenceLengthData.length === 0) {
+    sentenceLengthData.push({ name: "Нет данных", value: 1 }); // Опционально
+  }
 
   return (
     <div className="space-y-4">
@@ -114,7 +106,7 @@ export const StatisticsChart = ({ statistics }: StatisticsChartProps) => {
                 <XAxis dataKey="length" />
                 <YAxis />
                 <Tooltip />
-                <Bar dataKey="count" fill="#0088FE" />
+                <Bar dataKey="count" name="Кол-во" fill="#0088FE" />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -132,7 +124,7 @@ export const StatisticsChart = ({ statistics }: StatisticsChartProps) => {
                 <XAxis type="number" />
                 <YAxis dataKey="word" type="category" width={80} />
                 <Tooltip />
-                <Bar dataKey="count" fill="#00C49F" />
+                <Bar dataKey="count" name="Кол-во" fill="#00C49F" />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -151,7 +143,7 @@ export const StatisticsChart = ({ statistics }: StatisticsChartProps) => {
                 data={sentenceLengthData}
                 cx="50%"
                 cy="50%"
-                labelLine={false}
+                labelLine={true}
                 label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
                 outerRadius={100}
                 fill="#8884d8"
